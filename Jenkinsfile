@@ -40,20 +40,11 @@ pipeline {
 
         stage('Backend - Build & Tests') {
             steps {
-                withCredentials([
-                    string(
-                        credentialsId: 'mysql-db-password',
-                        variable: 'DB_PASSWORD'
-                    )
-                ]) {
-                    withEnv(['DB_USERNAME=backend_user']) {
-                        dir('backend') {
-                            sh '''
-                                chmod +x mvnw
-                                ./mvnw clean verify
-                            '''
-                        }
-                    }
+                dir('backend') {
+                    sh '''
+                        chmod +x mvnw
+                        ./mvnw clean verify
+                    '''
                 }
             }
         }
