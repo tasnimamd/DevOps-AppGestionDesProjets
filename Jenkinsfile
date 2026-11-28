@@ -1,5 +1,10 @@
+
 pipeline {
     agent any
+
+    triggers {
+        cron('H/12 * * * *')
+    }
 
     stages {
 
@@ -28,11 +33,31 @@ pipeline {
             }
         }
 
-        stage('SonarQube Analysis') {
+        stage('SonarQube Backend') {
             steps {
-                echo 'SonarQube sera configuré dans cette étape.'
+                echo 'Backend build completed. SonarQube configuration will be added.'
             }
         }
 
+        stage('SonarQube Frontend') {
+            steps {
+                echo 'Frontend build completed. SonarQube configuration will be added.'
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline terminé avec succès.'
+        }
+
+        failure {
+            echo 'Le pipeline a échoué. Vérifier Console Output.'
+        }
+
+        always {
+            echo 'Fin du pipeline.'
+        }
     }
 }
+
