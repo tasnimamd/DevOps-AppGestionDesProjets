@@ -71,7 +71,7 @@ pipeline {
                                 -Dsonar.projectKey=DevOps-AppGestionDesProjets \\
                                 -Dsonar.projectName=DevOps-AppGestionDesProjets \\
                                 -Dsonar.sources=backend/src,frontend/src \\
-                                -Dsonar.java.binaries=backend/target/classes \\
+                                -Dsonar.java.binaries=backend/target/classes \\\n                                -Dsonar.coverage.jacoco.xmlReportPaths=backend/target/site/jacoco/jacoco.xml \\
                                 -Dsonar.sourceEncoding=UTF-8 \\
                                 -Dsonar.exclusions=**/node_modules/**,**/target/**,**/dist/**
                         """
