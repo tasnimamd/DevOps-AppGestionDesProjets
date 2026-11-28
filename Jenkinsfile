@@ -1,77 +1,177 @@
 pipeline {
+
     agent any
 
+    environment {
+        JAVA_HOME = '/usr/lib/jvm/java-17-openjdk-amd64'
+        PATH = "${JAVA_HOME}/bin:${env.PATH}"
+    }
+
+    options {
+        timestamps()
+    }
+
     triggers {
-        cron('H/12 * * * *')
+        githubPush()
     }
 
     stages {
-        stage('Checkout GitHub') {
+
+        stage('Checkout') {
             steps {
+                echo 'Recuperation du projet depuis GitHub'
                 checkout scm
             }
         }
 
-        stage('Build Backend') {
+        stage('Verify Environment') {
             steps {
                 sh '''
-                    cd "$WORKSPACE/backend/backend"
-                    mvn clean package -DskipTests
+                    java -version
+                    javac -version
+                    mvn --version
+                    node --version
+                    npm --version
+                    docker --version
+                    docker compose version
                 '''
             }
         }
 
-        stage('Build Frontend') {
+        stage('Backend - Build & Tests') {
             steps {
-                sh '''
-                    cd "$WORKSPACE/frontend"
-                    npm ci
-                    npm run build
-                '''
+                withCredentials([
+                    string(
+                        credentialsId: 'mysql-db-password',
+                        variable: 'DB_PASSWORD'
+                    )
+                ]) {
+                    withEnv(['DB_USERNAME=backend_user']) {
+                        dir('backend') {
+                            sh '''
+                                chmod +x mvnw
+                                ./mvnw clean verify
+                            '''
+                        }
+                    }
+                }
             }
         }
 
-        stage('SonarQube Backend') {
+        stage('Frontend - Install & Build') {
             steps {
-                withSonarQubeEnv('SonarQube') {
+                dir('frontend') {
                     sh '''
-                        cd "$WORKSPACE/backend/backend"
-                        mvn sonar:sonar \
-                          -Dsonar.projectKey=DevOps-AppGestionDesProjets-backend \
-                          -Dsonar.projectName=DevOps-AppGestionDesProjets-backend
+                        npm ci
+                        npm run build
                     '''
                 }
             }
         }
 
-        stage('SonarQube Frontend') {
+        stage('SonarQube Analysis') {
             steps {
                 script {
                     def scannerHome = tool 'SonarScanner'
+
                     withSonarQubeEnv('SonarQube') {
                         sh """
-                            cd "$WORKSPACE/frontend"
-                            "${scannerHome}/bin/sonar-scanner" \
-                              -Dsonar.projectKey=DevOps-AppGestionDesProjets-frontend \
-                              -Dsonar.projectName=DevOps-AppGestionDesProjets-frontend \
-                              -Dsonar.sources=src \
-                              -Dsonar.sourceEncoding=UTF-8
+                            ${scannerHome}/bin/sonar-scanner \\
+                                -Dsonar.projectKey=DevOps-AppGestionDesProjets \\
+                                -Dsonar.projectName=DevOps-AppGestionDesProjets \\
+                                -Dsonar.sources=backend/src,frontend/src \\
+                                -Dsonar.java.binaries=backend/target/classes \\
+                                -Dsonar.sourceEncoding=UTF-8 \\
+                                -Dsonar.exclusions=**/node_modules/**,**/target/**,**/dist/**
                         """
                     }
                 }
             }
         }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Archive Artifacts') {
+            steps {
+                archiveArtifacts(
+                    artifacts: 'backend/target/*.jar, frontend/dist/**',
+                    fingerprint: true
+                )
+            }
+        }
+
+        stage('Docker - Build Images') {
+            steps {
+                sh '''
+                    set -eu
+
+                    docker build \\
+                        -t sanou/backend-appgestion:${BUILD_NUMBER} \\
+                        -t sanou/backend-appgestion:latest \\
+                        ./backend
+
+                    docker build \\
+                        -t sanou/frontend-appgestion:${BUILD_NUMBER} \\
+                        -t sanou/frontend-appgestion:latest \\
+                        ./frontend
+                '''
+            }
+        }
+
+        stage('Docker Hub - Push Images') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        set -e
+
+                        echo "$DOCKERHUB_TOKEN" | docker login \\
+                            --username "$DOCKERHUB_USER" \\
+                            --password-stdin
+
+                        docker push sanou/backend-appgestion:${BUILD_NUMBER}
+                        docker push sanou/backend-appgestion:latest
+
+                        docker push sanou/frontend-appgestion:${BUILD_NUMBER}
+                        docker push sanou/frontend-appgestion:latest
+
+                        docker logout
+                    '''
+                }
+            }
+        }
+
     }
 
     post {
+
         success {
-            echo 'Pipeline terminée : build et analyses SonarQube réussis.'
+            echo 'CI/CD termine avec succes !'
+            echo 'Tests Backend et Frontend valides.'
+            echo 'Quality Gate SonarQube valide.'
+            echo 'Images publiees sur Docker Hub.'
         }
+
         failure {
-            echo 'Pipeline échouée. Vérifier Console Output.'
+            echo 'Echec du pipeline. Consulter les logs Jenkins.'
         }
+
         always {
-            echo 'Fin du pipeline.'
+            echo 'Execution du pipeline terminee.'
         }
+
     }
+
 }
