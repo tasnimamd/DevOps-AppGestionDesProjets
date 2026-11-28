@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -7,7 +6,6 @@ pipeline {
     }
 
     stages {
-
         stage('Checkout GitHub') {
             steps {
                 checkout scm
@@ -35,29 +33,45 @@ pipeline {
 
         stage('SonarQube Backend') {
             steps {
-                echo 'Backend build completed. SonarQube configuration will be added.'
+                withSonarQubeEnv('SonarQube') {
+                    sh '''
+                        cd "$WORKSPACE/backend/backend"
+                        mvn sonar:sonar \
+                          -Dsonar.projectKey=DevOps-AppGestionDesProjets-backend \
+                          -Dsonar.projectName=DevOps-AppGestionDesProjets-backend
+                    '''
+                }
             }
         }
 
         stage('SonarQube Frontend') {
             steps {
-                echo 'Frontend build completed. SonarQube configuration will be added.'
+                script {
+                    def scannerHome = tool 'SonarScanner'
+                    withSonarQubeEnv('SonarQube') {
+                        sh """
+                            cd "$WORKSPACE/frontend"
+                            "${scannerHome}/bin/sonar-scanner" \
+                              -Dsonar.projectKey=DevOps-AppGestionDesProjets-frontend \
+                              -Dsonar.projectName=DevOps-AppGestionDesProjets-frontend \
+                              -Dsonar.sources=src \
+                              -Dsonar.sourceEncoding=UTF-8
+                        """
+                    }
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'Pipeline terminé avec succès.'
+            echo 'Pipeline terminée : build et analyses SonarQube réussis.'
         }
-
         failure {
-            echo 'Le pipeline a échoué. Vérifier Console Output.'
+            echo 'Pipeline échouée. Vérifier Console Output.'
         }
-
         always {
             echo 'Fin du pipeline.'
         }
     }
 }
-
