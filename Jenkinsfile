@@ -107,13 +107,13 @@ pipeline {
                     set -eu
 
                     docker build \\
-                        -t sanou/backend-appgestion:${BUILD_NUMBER} \\
-                        -t sanou/backend-appgestion:latest \\
+                        -t tasnimamdouni/appgestion-backend:${BUILD_NUMBER} \\
+                        -t tasnimamdouni/appgestion-backend:latest \\
                         ./backend
 
                     docker build \\
-                        -t sanou/frontend-appgestion:${BUILD_NUMBER} \\
-                        -t sanou/frontend-appgestion:latest \\
+                        -t tasnimamdouni/appgestion-frontend:${BUILD_NUMBER} \\
+                        -t tasnimamdouni/appgestion-frontend:latest \\
                         ./frontend
                 '''
             }
@@ -136,11 +136,11 @@ pipeline {
                             --username "$DOCKERHUB_USER" \\
                             --password-stdin
 
-                        docker push sanou/backend-appgestion:${BUILD_NUMBER}
-                        docker push sanou/backend-appgestion:latest
+                        docker push tasnimamdouni/appgestion-backend:${BUILD_NUMBER}
+                        docker push tasnimamdouni/appgestion-backend:latest
 
-                        docker push sanou/frontend-appgestion:${BUILD_NUMBER}
-                        docker push sanou/frontend-appgestion:latest
+                        docker push tasnimamdouni/appgestion-frontend:${BUILD_NUMBER}
+                        docker push tasnimamdouni/appgestion-frontend:latest
 
                         docker logout
                     '''
