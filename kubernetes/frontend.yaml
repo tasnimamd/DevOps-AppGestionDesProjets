@@ -16,7 +16,7 @@ spec:
         role: worker
       containers:
         - name: frontend
-          image: tasnimamdouni/appgestion-frontend:latest
+          image: tasnimamdouni/appgestion-frontend:__BUILD_NUMBER__
           imagePullPolicy: Always
           ports:
             - containerPort: 80
