@@ -108,12 +108,10 @@ pipeline {
 
                     docker build \\
                         -t tasnimamdouni/appgestion-backend:${BUILD_NUMBER} \\
-                        -t tasnimamdouni/appgestion-backend:latest \\
                         ./backend
 
                     docker build \\
                         -t tasnimamdouni/appgestion-frontend:${BUILD_NUMBER} \\
-                        -t tasnimamdouni/appgestion-frontend:latest \\
                         ./frontend
                 '''
             }
@@ -137,10 +135,8 @@ pipeline {
                             --password-stdin
 
                         docker push tasnimamdouni/appgestion-backend:${BUILD_NUMBER}
-                        docker push tasnimamdouni/appgestion-backend:latest
 
                         docker push tasnimamdouni/appgestion-frontend:${BUILD_NUMBER}
-                        docker push tasnimamdouni/appgestion-frontend:latest
 
                         docker logout
                     '''
@@ -159,16 +155,10 @@ pipeline {
                     kubectl apply -f kubernetes/mysql.yaml
 
                     echo "===== Deploy Backend ====="
-                    kubectl apply -f kubernetes/backend.yaml
-
-                    kubectl set image deployment/backend \
-                        backend=tasnimamdouni/appgestion-backend:${BUILD_NUMBER}
+                    sed "s/__BUILD_NUMBER__/${BUILD_NUMBER}/g" kubernetes/backend.yaml | kubectl apply -f -
 
                     echo "===== Deploy Frontend ====="
-                    kubectl apply -f kubernetes/frontend.yaml
-
-                    kubectl set image deployment/frontend \
-                        frontend=tasnimamdouni/appgestion-frontend:${BUILD_NUMBER}
+                    sed "s/__BUILD_NUMBER__/${BUILD_NUMBER}/g" kubernetes/frontend.yaml | kubectl apply -f -
 
                     echo "===== Waiting for deployments ====="
                     kubectl rollout status deployment/mysql --timeout=180s
