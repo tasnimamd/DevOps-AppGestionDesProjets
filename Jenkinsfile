@@ -148,6 +148,41 @@ pipeline {
             }
         }
 
+        stage('Deploy - Kubernetes') {
+            steps {
+                sh '''
+                    set -e
+
+                    export KUBECONFIG=/var/lib/jenkins/.kube/config
+
+                    echo "===== Deploy MySQL ====="
+                    kubectl apply -f kubernetes/mysql.yaml
+
+                    echo "===== Deploy Backend ====="
+                    kubectl apply -f kubernetes/backend.yaml
+
+                    kubectl set image deployment/backend \
+                        backend=tasnimamdouni/appgestion-backend:${BUILD_NUMBER}
+
+                    echo "===== Deploy Frontend ====="
+                    kubectl apply -f kubernetes/frontend.yaml
+
+                    kubectl set image deployment/frontend \
+                        frontend=tasnimamdouni/appgestion-frontend:${BUILD_NUMBER}
+
+                    echo "===== Waiting for deployments ====="
+                    kubectl rollout status deployment/mysql --timeout=180s
+                    kubectl rollout status deployment/backend --timeout=180s
+                    kubectl rollout status deployment/frontend --timeout=180s
+
+                    echo "===== Kubernetes Status ====="
+                    kubectl get pods -o wide
+                    kubectl get services
+                '''
+            }
+        }
+
+
     }
 
     post {
